@@ -1,0 +1,10 @@
+# A2A caller agent: points at a served lfw workflow.
+kind: Prompt
+name: A2aCaller
+description: Calls the served echo workflow over A2A.
+instructions: You are a pass-through.
+model:
+  id: ignored-for-a2a
+  connection:
+    kind: a2a
+    endpoint: http://127.0.0.1:18321

@@ -1,0 +1,19 @@
+# Served over A2A: message text arrives as Local.A2aInput.
+kind: Workflow
+trigger:
+  kind: OnConversationStart
+  id: echo_demo
+  actions:
+    - kind: InvokeAgent
+      id: triage
+      agent:
+        name: TriageAgent
+      input:
+        messages: =UserMessage(Local.A2aInput)
+      output:
+        responseObject: Local.Result
+    - kind: SendActivity
+      id: done
+      activity: "Served result: {Local.Result.category} / {Local.Result.total}"
+    - kind: EndWorkflow
+      id: fin

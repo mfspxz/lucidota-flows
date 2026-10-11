@@ -15,6 +15,7 @@ mod expr;
 mod ontology;
 mod receipt;
 mod schema;
+mod serve;
 
 use agent::{RouterAdapter, StubAdapter};
 use clap::{Parser, Subcommand, ValueEnum};
@@ -53,6 +54,25 @@ enum Cmd {
         actor: String,
         #[arg(long)]
         receipts_dir: Option<String>,
+        #[arg(long, default_value = "10000")]
+        max_steps: usize,
+        /// Canned stub responses as JSON: {"AgentName": "response text"}.
+        #[arg(long)]
+        canned: Option<String>,
+    },
+    /// Serve a workflow as an A2A v1.0 agent (Agent Card + message/send).
+    Serve {
+        workflow: String,
+        #[arg(long, default_value = "18321")]
+        port: u16,
+        #[arg(long)]
+        agents_dir: Option<String>,
+        #[arg(long, value_enum, default_value = "stub")]
+        adapter: Adapter,
+        #[arg(long, value_enum, default_value = "auto")]
+        checkpoint: CheckpointMode,
+        #[arg(long, default_value = "lfw/operator")]
+        actor: String,
         #[arg(long, default_value = "10000")]
         max_steps: usize,
         /// Canned stub responses as JSON: {"AgentName": "response text"}.
@@ -282,6 +302,37 @@ fn main() {
                    receipts_dir, max_steps, canned } =>
             run(&workflow, &agents_dir, adapter, &input, checkpoint, &actor,
                 &receipts_dir, max_steps, &canned),
+        Cmd::Serve { workflow, port, agents_dir, adapter, checkpoint, actor,
+                     max_steps, canned } => {
+            (|| -> Result<(), String> {
+                let doc = schema::load_workflow(&workflow).map_err(|e| e.to_string())?;
+                let workflow_id = std::path::Path::new(&workflow)
+                    .file_stem().and_then(|s| s.to_str()).unwrap_or("workflow").to_string();
+                if doc.trigger.is_none() {
+                    return Err("workflow has no trigger".into());
+                }
+                let canned_map: HashMap<String, String> = match canned {
+                    Some(s) => serde_json::from_str(&s).map_err(|e| format!("bad --canned JSON: {e}"))?,
+                    None => HashMap::new(),
+                };
+                serve::serve(serve::ServeConfig {
+                    workflow_path: workflow.clone(),
+                    workflow_id: workflow_id.clone(),
+                    agents: load_agents(&agents_dir),
+                    use_router: matches!(adapter, Adapter::Router),
+                    checkpoint: match checkpoint {
+                        CheckpointMode::Auto => CheckpointPolicy::AutoApprove,
+                        CheckpointMode::Ask => CheckpointPolicy::AskStdin,
+                        CheckpointMode::Deny => CheckpointPolicy::Deny,
+                    },
+                    actor: actor.clone(),
+                    port,
+                    base_url: format!("http://127.0.0.1:{port}"),
+                    canned: canned_map,
+                    max_steps,
+                })
+            })()
+        }
     };
     if let Err(e) = res {
         eprintln!("lfw: {e}");
