@@ -1,0 +1,61 @@
+# Invoice triage — the canonical declarative-workflow demo, LUCIDOTA edition.
+#
+# Exercises: InvokeAgent, ConditionGroup, GotoAction, SetVariable,
+# SendActivity, HumanCheckpoint (AUTHORITY gate), EndWorkflow.
+# Every action seals a lucidota-receipt/1 envelope; step verdicts are trinary.
+#
+# Run offline:
+#   lfw run samples/invoice-triage.yaml --agents-dir samples/agents \
+#       --canned '{"TriageAgent": "{\"total\": 15000, \"category\": \"hardware\"}"}' \
+#       --receipts-dir runs
+kind: Workflow
+trigger:
+  kind: OnConversationStart
+  id: triage_demo
+  actions:
+    - kind: InvokeAgent
+      id: classify
+      conversationId: =System.ConversationId
+      agent:
+        name: TriageAgent
+      input:
+        messages: =UserMessage(Local.InvoiceText)
+      output:
+        responseObject: Local.Invoice
+
+    # Big invoices need a human authority, not just a capability.
+    - kind: ConditionGroup
+      id: check_amount
+      conditions:
+        - condition: =Local.Invoice.total > 10000
+          id: big_invoice
+          actions:
+            - kind: HumanCheckpoint
+              id: finance_approval
+              type: human_approval
+              prompt: "Approve invoice of {Local.Invoice.total} ({Local.Invoice.category})?"
+              verdictVariable: Local.Approved
+            - kind: ConditionGroup
+              id: check_verdict
+              conditions:
+                - condition: =Not(Local.Approved)
+                  id: denied
+                  actions:
+                    - kind: SendActivity
+                      id: log_denied
+                      activity: "Invoice DENIED at checkpoint finance_approval."
+                    - kind: GotoAction
+                      id: end_denied
+                      actionId: all_done
+
+    - kind: SetVariable
+      id: capture_total
+      variable: Local.ProcessedTotal
+      value: =Local.Invoice.total
+
+    - kind: SendActivity
+      id: log_done
+      activity: "Invoice triaged: {Local.Invoice.category} total {Local.Invoice.total}."
+
+    - kind: EndWorkflow
+      id: all_done

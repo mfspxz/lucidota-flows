@@ -1,0 +1,25 @@
+# LUCIDOTA-native agent: invoice triage classifier.
+kind: Prompt
+name: TriageAgent
+description: Classifies an invoice and extracts the total.
+instructions: >-
+  You classify invoices. Given the invoice text, extract the total amount as a
+  number and a one-line category. Reply ONLY as JSON:
+  {"total": <number>, "category": "<string>"}.
+model:
+  id: deepseek-chat
+  options:
+    temperature: 0.3
+  connection:
+    kind: remote
+    endpoint: =Env.LFW_ROUTER_URL
+outputSchema:
+  properties:
+    total:
+      type: number
+      required: true
+      description: The invoice total.
+    category:
+      type: string
+      required: true
+      description: One-line category.
