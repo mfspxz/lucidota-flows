@@ -1,0 +1,11 @@
+# Stripe merchant agent: model.id selects the Stripe MCP tool.
+# The tool name + argument shape come from the connected account's live
+# catalogue (`stripe list-tools`) — never hardcoded here.
+kind: Prompt
+name: StripeAgent
+description: Creates a Stripe payment link for the approved invoice.
+instructions: >-
+  Create a payment link via the Stripe tool. The input is the JSON arguments
+  object for the tool call.
+model:
+  id: stripe::create_payment_link

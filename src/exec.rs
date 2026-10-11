@@ -364,9 +364,13 @@ impl<'a> Executor<'a> {
         // BOUNDARY: crossing to a provider is a verification event — the
         // receipt below carries model id + latency as the evidence.
         let a2a;
+        let stripe_ad;
         let adapter: &dyn AgentAdapter = if req.model_id.starts_with("a2a::") {
             a2a = crate::a2a::A2aAdapter::default();
             &a2a
+        } else if req.model_id.starts_with("stripe::") {
+            stripe_ad = crate::stripe::StripeAdapter::default();
+            &stripe_ad
         } else {
             self.cfg.adapter
         };

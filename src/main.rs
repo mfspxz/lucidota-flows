@@ -16,6 +16,7 @@ mod ontology;
 mod receipt;
 mod schema;
 mod serve;
+mod stripe;
 
 use agent::{RouterAdapter, StubAdapter};
 use clap::{Parser, Subcommand, ValueEnum};

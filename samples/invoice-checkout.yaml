@@ -1,0 +1,55 @@
+# Invoice checkout — the commerce corner.
+#
+# Triage -> HumanCheckpoint -> Stripe payment link.
+# The checkpoint is the AP2-style INTENT MANDATE: the authority's decision,
+# receipted in the chain, is the proof the user authorized this purchase.
+# The payment link is the UCP-style checkout step.
+#
+# Without a connected Stripe account the payment step fails CLOSED with the
+# remedy as evidence (run `stripe authorize-url`, complete OAuth, re-run).
+kind: Workflow
+trigger:
+  kind: OnConversationStart
+  id: checkout_demo
+  actions:
+    - kind: InvokeAgent
+      id: classify
+      agent:
+        name: TriageAgent
+      input:
+        messages: =UserMessage(Local.InvoiceText)
+      output:
+        responseObject: Local.Invoice
+
+    # INTENT MANDATE (AP2 layer): authority decides, receipt proves it.
+    - kind: HumanCheckpoint
+      id: authorize_payment
+      type: human_approval
+      prompt: "Authorize a payment link for {Local.Invoice.total} ({Local.Invoice.category})?"
+      verdictVariable: Local.Approved
+
+    - kind: ConditionGroup
+      id: if_approved
+      conditions:
+        - condition: =Local.Approved
+          id: approved
+          actions:
+            - kind: SetVariable
+              id: build_args
+              variable: Local.PaymentArgs
+              value: "={description: 'Invoice payment', amount: Local.Invoice.total, currency: 'cad'}"
+            - kind: InvokeAgent
+              id: make_link
+              agent:
+                name: StripeAgent
+              input:
+                messages: =Local.PaymentArgs
+              output:
+                responseObject: Local.Payment
+
+    - kind: SendActivity
+      id: report
+      activity: "Checkout result: {Local.Payment}"
+
+    - kind: EndWorkflow
+      id: fin
