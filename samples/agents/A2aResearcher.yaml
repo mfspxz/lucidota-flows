@@ -1,0 +1,23 @@
+# A2A agent: invoked over the Agent2Agent v1.0 wire protocol.
+# connection.kind: a2a routes InvokeAgent through the A2aAdapter
+# (Agent Card discovery + message/send + tasks/get poll).
+kind: Prompt
+name: A2aResearcher
+description: Triages invoices over A2A.
+instructions: >-
+  You classify invoices. Given the invoice text, extract the total amount as a
+  number and a one-line category. Reply ONLY as JSON:
+  {"total": <number>, "category": "<string>"}.
+model:
+  id: ignored-for-a2a
+  connection:
+    kind: a2a
+    endpoint: http://127.0.0.1:18231
+outputSchema:
+  properties:
+    total:
+      type: number
+      required: true
+    category:
+      type: string
+      required: true

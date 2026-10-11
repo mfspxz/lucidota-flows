@@ -8,6 +8,7 @@
 //!       [--receipts-dir DIR] [--max-steps N]
 
 mod agent;
+mod a2a;
 mod events;
 mod exec;
 mod expr;

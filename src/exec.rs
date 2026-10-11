@@ -338,11 +338,39 @@ impl<'a> Executor<'a> {
             instructions: agent_doc.instructions.clone(),
             input_text,
             output_schema: agent_doc.output_schema.clone(),
-            model_id: agent_doc.model.map(|m| m.id).unwrap_or_default(),
+            model_id: {
+                // Connection kind routes the adapter: `a2a` agents go over the
+                // A2A wire protocol; everything else uses the configured adapter.
+                // Endpoint templates (=Env.X) are evaluated — BOUNDARY crossing.
+                let (id, conn) = match &agent_doc.model {
+                    Some(m) => (m.id.clone(), m.connection.clone()),
+                    None => (String::new(), None),
+                };
+                match conn {
+                    Some(c) if c.kind == "a2a" => {
+                        let ep = if c.endpoint.starts_with('=') {
+                            expr::val_to_string(
+                                &expr::eval_expr(&c.endpoint, &self.scopes()).unwrap_or(Value::Null),
+                            )
+                        } else {
+                            c.endpoint.clone()
+                        };
+                        format!("a2a::{ep}")
+                    }
+                    _ => id,
+                }
+            },
         };
         // BOUNDARY: crossing to a provider is a verification event — the
         // receipt below carries model id + latency as the evidence.
-        match self.cfg.adapter.invoke(&req) {
+        let a2a;
+        let adapter: &dyn AgentAdapter = if req.model_id.starts_with("a2a::") {
+            a2a = crate::a2a::A2aAdapter::default();
+            &a2a
+        } else {
+            self.cfg.adapter
+        };
+        match adapter.invoke(&req) {
             Ok(resp) => {
                 if let Some(path) = &a.output.response_object {
                     expr::set_path(&mut self.local, path, resp.parsed.clone());
